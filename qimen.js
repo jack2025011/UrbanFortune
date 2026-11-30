@@ -161,7 +161,7 @@ function qmReadHtml(chart,topicName,date,hz){
   // 吉方凶方
   const ps8=[1,2,3,4,6,7,8,9].map(p=>({p,s:qmScore(cs[p],chart)+(BZ_CUR&&BZ_CUR.yong.includes(QM_WX[p])?0.5:0)}));
   const best=ps8.filter(x=>x.s>=2).sort((a,b)=>b.s-a.s).slice(0,3),worst=ps8.filter(x=>x.s<=-2).sort((a,b)=>a.s-b.s).slice(0,2);
-  out.push(`<h5>方位與走動</h5>`+(best.length?`<p>比較適合往<b>${best.map(x=>`${QM_DIR[x.p]}方（${cs[x.p].door}）`).join("、")}</b>辦事、見人、走動。</p>`:`<p>這個時間沒有特別突出的吉方，保持平常心就好。</p>`)
+  out.push(`<h5>其他方位提醒</h5>`+(best.length?`<p>比較適合往<b>${best.map(x=>`${QM_DIR[x.p]}方（${cs[x.p].door}）`).join("、")}</b>辦事、見人、走動。</p>`:`<p>這個時間沒有特別突出的吉方，保持平常心就好。</p>`)
     +(worst.length?`<p>比較要避開：<b>${worst.map(x=>`${QM_DIR[x.p]}方（${cs[x.p].door}）`).join("、")}</b>。</p>`:""));
   // 好時段
   const [y,m,d]=date.split("-").map(Number);
@@ -189,7 +189,9 @@ function qmRun(){
   box.innerHTML=`<div class="card qm-card"><h3>奇門命盤</h3>
     <p class="qm-head"><b>${y}/${m}/${d}　${QM_HOURS[hz]}</b><br>日柱 ${chart.dayGZ}　時柱 ${chart.hourGZ}　${chart.yang?"陽遁":"陰遁"} ${chart.ju} 局<br>值符 ${chart.zhifuStar}　值使 ${chart.zhishiDoor}　旬空 ${chart.kongPals.map(p=>QM_NAME[p]+p).join("、")}宮</p>
     ${qmGridHtml(chart,sel)}</div>
+    <div class="card qm-card"><h3>📍 方位與具體建議（${topic}）</h3>${qmActionHtml(chart,topic)}</div>
     <div class="card qm-card"><h3>白話解析（對照你的八字）</h3>${qmReadHtml(chart,topic,date,hz)}</div>`;
+  const cb=document.getElementById("qm-comp-btn");if(cb)cb.onclick=qmCompass;
   box.scrollIntoView({behavior:"smooth",block:"start"});
 }
 function renderQimen(){
@@ -203,4 +205,83 @@ function renderQimen(){
     <label for="qm-topic">想問什麼</label><select id="qm-topic">${Object.keys(QM_TOPICS).map(t=>`<option${t===QM_SEL.topic?" selected":""}>${t}</option>`).join("")}</select>
     <button class="go" id="qm-go" type="button">起盤</button></div><div id="qm-result"></div>`;
   document.getElementById("qm-go").onclick=qmRun;
+}
+
+// ================= 方位與具體建議 =================
+const QM_DEG={1:0,8:45,3:90,4:135,9:180,2:225,7:270,6:315};                 // 各宮中心的羅盤角度（正北為 0°，順時針）
+const QM_DIRNAME=["北","東北","東","東南","南","西南","西","西北"];
+const qmDirOf=deg=>QM_DIRNAME[Math.round(mod(deg,360)/45)%8];
+const qmRange=p=>{const c=QM_DEG[p],lo=mod(c-22.5,360),hi=mod(c+22.5,360);return`${Math.round(lo)}°～${Math.round(hi)}°`};
+const qmPos=(chart,p)=>`${QM_DIR[p]}方（${QM_NAME[p]}${p}宮，指南針約 ${QM_DEG[p]}°，範圍 ${qmRange(p)}）`;
+const QM_PLAN={
+ "整體運勢":{use:"想做重要的事，就選往這個方向、或朝向這個方向。",act:["這個時間整體偏順，想做的事可以大方去做，尤其是排在下面推薦的時段","重要的見面、決定盡量朝吉方進行","順的時候也別太滿，留一點餘地"],hold:["這個時間比較平淡或不順，先把事情整理好、不急著決定","需要出門就選吉方與好時段","改天或換個時段再起一次盤看看"]},
+ "事業工作":{use:"面試、談合作、簽約、見客戶，可以選在這個方向的公司、場地，或談事情時座位朝向這個方向。",act:["適合主動出擊：投履歷、約面談、提案、簽約都可以安排","重要的事排在下面推薦的時段","找貴人或前輩推薦，比自己單打獨鬥更有效"],hold:["先不要急著做大決定，把資料、作品、簡報準備好","有機會先蒐集資訊，不急著簽約或離職","改約比較順的時段或日子再談"]},
+ "財運":{use:"談生意、收款、找客戶，可以往這個方向走，或把店面、攤位、收款的位置朝向這個方向。",act:["適合談生意、收款、買賣與投資規劃","大筆金額仍要先評估風險、分批進行","往吉方找客戶或合作對象"],hold:["先守住現金，不要衝動投資或借錢給人","大筆支出、簽約晚幾天再決定","把帳目整理清楚，等好時機再出手"]},
+ "感情":{use:"約會、相親、見面，可以選在這個方向的地點，約會時也可以讓自己面向這個方向。",act:["適合約會、表達心意、見面或見家長","主動聯絡、說出心裡話，順利的機會高","約會地點選在吉方，氣氛會比較好"],hold:["先別逼對方給答案，給彼此一點空間","先把話想清楚再說，避免說氣話","改天再約，氣氛會比較好"]},
+ "健康":{use:"看診、就醫可以選在這個方向的醫院或診所；平常休息、睡覺也可以讓頭部朝向這個方向。",act:["適合安排健康檢查或就醫，容易遇到對的醫生","就醫、運動、散步往吉方走","保持規律作息，身體會越來越穩"],hold:["有不舒服不要拖，盡早就醫","避免熬夜、過勞和生冷，多休息","少往凶方長時間停留，這段時間身體需要多留心"]},
+ "考試學習":{use:"念書、考試、面試，可以讓書桌或座位朝向這個方向，也可以選在這個方向的地點準備。",act:["適合考試、面試、交報告、報名","書桌或座位朝向吉方，專注力會比較好","考前把重點整理好，運氣會幫你加分"],hold:["先把基礎打穩，不要期待靠運氣","考前少熬夜、多檢查","重要文件多確認一次"]},
+ "出行搬遷":{use:"出遠門、旅行、搬家，可以選往這個方向出發；搬家則是新家位在現在住處的這個方向。",act:["適合出遠門、搬家、換環境","出發往吉方，路線最順","路上提早出發、保持彈性"],hold:["能延後就延後，或改選別的日子","必須出門就選吉時段、提早出發、注意安全","搬家前多比較、多確認"]}};
+
+function qmBestPal(chart){
+  const ps=[1,2,3,4,6,7,8,9].map(p=>({p,s:qmScore(chart.cells[p],chart)+(BZ_CUR&&BZ_CUR.yong.includes(QM_WX[p])?0.5:0)}));
+  ps.sort((a,b)=>b.s-a.s);return{best:ps[0],all:ps,worst:ps.filter(x=>x.s<=-2).sort((a,b)=>a.s-b.s).slice(0,2)};
+}
+function qmCompassSvg(chart,focalPs,bestP){
+  const R1=34,R2=92,cx=100,cy=100,pol=(deg,r)=>{const a=(deg-90)*Math.PI/180;return[cx+r*Math.cos(a),cy+r*Math.sin(a)]};
+  const sec=Object.keys(QM_DEG).map(Number).map(p=>{
+    const c=QM_DEG[p],a0=c-22,a1=c+22,sc=qmScore(chart.cells[p],chart),
+      [x0,y0]=pol(a0,R2),[x1,y1]=pol(a1,R2),[x2,y2]=pol(a1,R1),[x3,y3]=pol(a0,R1),
+      fill=sc>=2?"rgba(76,175,122,.55)":sc<=-2?"rgba(214,102,102,.55)":"rgba(160,140,100,.25)",
+      isF=focalPs.includes(p),isB=p===bestP,
+      [tx,ty]=pol(c,63),[lx,ly]=pol(c,103);
+    return`<path d="M${x0},${y0} A${R2},${R2} 0 0 1 ${x1},${y1} L${x2},${y2} A${R1},${R1} 0 0 0 ${x3},${y3} Z" fill="${fill}" stroke="${isB?"#f3d98a":"rgba(180,150,90,.5)"}" stroke-width="${isB?2.5:1}"/>
+      <text x="${tx}" y="${ty-1}" text-anchor="middle" font-size="9" fill="#fff">${chart.cells[p].door}</text>
+      <text x="${tx}" y="${ty+9}" text-anchor="middle" font-size="7.5" fill="#e2bf6b">${isB?"★推薦":isF?"問":""}</text>
+      <text x="${lx}" y="${ly+3}" text-anchor="middle" font-size="10" fill="#c9b27a">${QM_DIR[p]}</text>`}).join("");
+  return`<svg class="qm-compass" viewBox="0 0 200 200" role="img" aria-label="方位圖">${sec}<circle cx="${cx}" cy="${cy}" r="${R1-4}" fill="none" stroke="rgba(180,150,90,.4)"/><text x="${cx}" y="${cy-2}" text-anchor="middle" font-size="9" fill="#e2bf6b">上方＝北</text><text x="${cx}" y="${cy+10}" text-anchor="middle" font-size="8" fill="#aaa">指南針方向</text></svg>`;
+}
+function qmActionHtml(chart,topicName){
+  const sel=QM_TOPICS[topicName],plan=QM_PLAN[topicName],cs=chart.cells;
+  const items=sel.focal.filter(f=>f[0]!=="self"&&f[0]!=="fu"),fps=items.map(f=>qmFind(chart,f)).filter(Boolean);
+  const bp=qmBestPal(chart),avgPs=fps.length?fps:[chart.tgtPal];
+  const avg=avgPs.reduce((a,p)=>a+qmScore(cs[p],chart),0)/avgPs.length;
+  const good=avg>=0.5;
+  // 推薦方向：先看問的事所在位置，順就用它；不順就改推整盤最好的方向
+  const mainP=(fps.length&&good)?fps[0]:(topicName==="整體運勢"&&chart.tgtPal&&qmScore(cs[chart.tgtPal],chart)>=1?chart.tgtPal:bp.best.p);
+  const sameAsFocal=fps.includes(mainP);
+  const c=cs[mainP],why=[c.door&&`${c.door}（${QM_DOOR_TXT[c.door]}）`,c.god&&`${c.god}（${QM_GOD_TXT[c.god]}）`].filter(Boolean).join("，");
+  const elem=qmElemNote(mainP);
+  const avoid=bp.worst.map(x=>x.p).filter(p=>p!==mainP);
+  const dirMain=QM_DIR[mainP];
+  const lead=good?`你問的「${sel.about}」這個時間比較順，最適合的方向是 <b>${dirMain}方</b>。`:`你問的「${sel.about}」這個時間不太順，如果一定要行動，整張盤最好的方向是 <b>${dirMain}方</b>；也可以先等一等再起一次盤。`;
+  const scenes=[
+    `<li><b>在家裡或辦公室：</b>以房子（或房間）的中心點為準，找「${dirMain}」那一邊的位置，用手機指南針確認，範圍約 ${qmRange(mainP)}。</li>`,
+    `<li><b>出門辦事：</b>從你現在所在的地方，往 <b>${dirMain}</b>（指南針約 ${QM_DEG[mainP]}°）的方向走、找地點、約人。</li>`,
+    `<li><b>座位與朝向：</b>坐著時盡量面向或靠近 ${dirMain} 邊；睡覺或念書也可以讓頭部或正面朝向這個方向。</li>`,
+    `<li><b>${sel.about}怎麼用：</b>${plan.use}</li>`];
+  const advList=(good?plan.act:plan.hold).map(t=>`<li>${t}</li>`).join("");
+  return`<p>${lead}</p>
+    <div class="qm-pick"><div class="qm-pick-d">${dirMain}</div><div><b>${qmPos(chart,mainP)}</b><br><small>${why}${elem?"。"+elem:""}</small></div></div>
+    ${qmCompassSvg(chart,fps,mainP)}
+    <p class="qm-leg"><small>方位圖：上方是正北，★是最推薦的方向；綠＝吉、紅＝凶；格子裡的字是那個方向的「門」。</small></p>
+    <h5>怎麼落實到生活裡</h5><ul class="qm-ul">${scenes.join("")}</ul>
+    ${avoid.length?`<p>比較要避開的方向：<b>${avoid.map(p=>`${QM_DIR[p]}方（${cs[p].door}，約 ${QM_DEG[p]}°）`).join("、")}</b>。這些方向不建議長時間停留、約人談事或做重要決定。</p>`:""}
+    <h5>${good?"這個時間可以這樣做":"這個時間建議這樣做"}</h5><ul class="qm-ul">${advList}</ul>
+    <div class="qm-comp"><button class="ghost" type="button" id="qm-comp-btn" data-deg="${QM_DEG[mainP]}" data-name="${dirMain}">🧭 用手機指南針確認方向</button><p id="qm-comp-out" class="qm-comp-out"></p></div>`;
+}
+let QM_COMP_ON=false;
+function qmCompass(){
+  const btn=document.getElementById("qm-comp-btn"),out=document.getElementById("qm-comp-out");if(!btn||!out)return;
+  const target=+btn.dataset.deg,name=btn.dataset.name;
+  const show=h=>{
+    const diff=mod(target-h+180,360)-180,ad=Math.abs(diff);
+    out.innerHTML=`你現在面向 <b>${Math.round(h)}°（${qmDirOf(h)}）</b>，目標是 <b>${name}方（約 ${target}°）</b>。`+(ad<=15?`<br>✅ 方向對了，你就是面向${name}方。`:`<br>請往${diff>0?"右":"左"}轉約 <b>${Math.round(ad)}°</b>。`);
+  };
+  const handler=e=>{let h=e.webkitCompassHeading;if(h==null&&e.alpha!=null&&(e.absolute||e.type==="deviceorientationabsolute"))h=mod(360-e.alpha,360);if(h==null||isNaN(h))return;show(h)};
+  const start=()=>{if(QM_COMP_ON)return;QM_COMP_ON=true;window.addEventListener("deviceorientationabsolute",handler,true);window.addEventListener("deviceorientation",handler,true);out.textContent="請把手機平放、慢慢轉動，會顯示目前面向的方向…"};
+  try{
+    if(typeof DeviceOrientationEvent!=="undefined"&&typeof DeviceOrientationEvent.requestPermission==="function"){
+      DeviceOrientationEvent.requestPermission().then(r=>{if(r==="granted")start();else out.textContent="沒有取得指南針權限，請在瀏覽器設定中允許「動態與方向」。"}).catch(()=>{out.textContent="這個瀏覽器無法使用指南針，請改用手機內建的指南針 App，對照上面的角度。"});
+    }else start();
+  }catch(e){out.textContent="這個瀏覽器無法使用指南針，請改用手機內建的指南針 App，對照上面的角度。"}
 }

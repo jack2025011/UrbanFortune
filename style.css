@@ -514,3 +514,7 @@ body.is-vip #vip-chip{display:inline-block}
 .navigation{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 .navigation::-webkit-scrollbar{display:none}
 .navigation a{flex:1 0 auto;padding:9px 6px;font-size:14px}
+.qm-pick{display:flex;gap:12px;align-items:center;margin:10px 0;padding:10px 12px;border:1px solid #e0b84f;border-radius:10px;background:rgba(224,184,79,.12)}
+.qm-pick-d{font-size:22px;font-weight:700;color:#1c1326;background:linear-gradient(90deg,#f3d98a,#c9a24d);border-radius:10px;padding:10px 12px;white-space:nowrap}
+.qm-compass{display:block;width:100%;max-width:300px;margin:8px auto}
+.qm-comp{margin-top:12px;text-align:center}.qm-comp-out{line-height:1.8;min-height:1.5em}

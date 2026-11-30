@@ -84,7 +84,7 @@ const QM_TOPICS={
   "健康":{about:"健康",focal:[["star","天芮"],["star","天心"]],hint:"看「天芮」（病星，代表毛病）和「天心」（醫藥，代表能不能得到幫助）"},
   "考試學習":{about:"考試與學習",focal:[["door","景門"],["star","天輔"]],hint:"看「景門」（考試文書）和「天輔」（學習貴人）"},
   "出行搬遷":{about:"出遠門與搬遷",focal:[["door","開門"],["horse"]],hint:"看「開門」和「驛馬」，代表出行與移動"}};
-const QM_SEL={date:"",hz:null,topic:"整體運勢"};
+const QM_SEL={date:"",hz:null,topic:"整體運勢",dir:""};
 function qmDefaults(){
   const n=new Date();QM_SEL.date=`${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,"0")}-${String(n.getDate()).padStart(2,"0")}`;
   QM_SEL.hz=Math.floor((n.getHours()+1)/2)%12;
@@ -179,7 +179,8 @@ function qmReadHtml(chart,topicName,date,hz){
 }
 function qmRun(){
   const date=document.getElementById("qm-date").value,hz=+document.getElementById("qm-hz").value,topic=document.getElementById("qm-topic").value;
-  QM_SEL.date=date;QM_SEL.hz=hz;QM_SEL.topic=topic;
+  const dirV=document.getElementById("qm-dir").value;
+  QM_SEL.date=date;QM_SEL.hz=hz;QM_SEL.topic=topic;QM_SEL.dir=dirV;
   const box=document.getElementById("qm-result");
   if(!date){box.innerHTML='<div class="card"><p class="err">請先選擇日期</p></div>';return}
   const [y,m,d]=date.split("-").map(Number);
@@ -189,6 +190,7 @@ function qmRun(){
   box.innerHTML=`<div class="card qm-card"><h3>奇門命盤</h3>
     <p class="qm-head"><b>${y}/${m}/${d}　${QM_HOURS[hz]}</b><br>日柱 ${chart.dayGZ}　時柱 ${chart.hourGZ}　${chart.yang?"陽遁":"陰遁"} ${chart.ju} 局<br>值符 ${chart.zhifuStar}　值使 ${chart.zhishiDoor}　旬空 ${chart.kongPals.map(p=>QM_NAME[p]+p).join("、")}宮</p>
     ${qmGridHtml(chart,sel)}</div>
+    ${dirV!==""?`<div class="card qm-card qm-dircard"><h3>🎯 他在你的${QM_DIRNAME[+dirV]}方，狀況如何？</h3>${qmDirHtml(chart,topic,+dirV)}</div>`:""}
     <div class="card qm-card"><h3>📍 方位與具體建議（${topic}）</h3>${qmActionHtml(chart,topic)}</div>
     <div class="card qm-card"><h3>白話解析（對照你的八字）</h3>${qmReadHtml(chart,topic,date,hz)}</div>`;
   const cb=document.getElementById("qm-comp-btn");if(cb)cb.onclick=qmCompass;
@@ -203,6 +205,9 @@ function renderQimen(){
     <label for="qm-date">日期</label><input id="qm-date" type="date" value="${QM_SEL.date}">
     <label for="qm-hz">時辰</label><select id="qm-hz">${QM_HOURS.map((t,i)=>`<option value="${i}"${i===QM_SEL.hz?" selected":""}>${t}</option>`).join("")}</select>
     <label for="qm-topic">想問什麼</label><select id="qm-topic">${Object.keys(QM_TOPICS).map(t=>`<option${t===QM_SEL.topic?" selected":""}>${t}</option>`).join("")}</select>
+    <label for="qm-dir">他（或那件事）在你的哪個方向？（選填）</label>
+    <select id="qm-dir"><option value="">不指定</option>${QM_DIRNAME.map((n,i)=>`<option value="${i}"${String(i)===String(QM_SEL.dir)?" selected":""}>${n}方（約 ${i*45}°）</option>`).join("")}</select>
+    <small>例如：你想問的人在你的東邊、公司在你的西北邊。可以用手機指南針確認方向，選了之後會直接告訴你那個方向的狀況。</small>
     <button class="go" id="qm-go" type="button">起盤</button></div><div id="qm-result"></div>`;
   document.getElementById("qm-go").onclick=qmRun;
 }
@@ -284,4 +289,36 @@ function qmCompass(){
       DeviceOrientationEvent.requestPermission().then(r=>{if(r==="granted")start();else out.textContent="沒有取得指南針權限，請在瀏覽器設定中允許「動態與方向」。"}).catch(()=>{out.textContent="這個瀏覽器無法使用指南針，請改用手機內建的指南針 App，對照上面的角度。"});
     }else start();
   }catch(e){out.textContent="這個瀏覽器無法使用指南針，請改用手機內建的指南針 App，對照上面的角度。"}
+}
+
+// ================= 指定方向：他（或那件事）在你的哪個方向 =================
+function qmDirHtml(chart,topicName,dirIdx){
+  const sel=QM_TOPICS[topicName],pal=Object.keys(QM_DEG).map(Number).find(p=>QM_DEG[p]===dirIdx*45),c=chart.cells[pal];
+  const sc=qmScore(c,chart)+(BZ_CUR&&BZ_CUR.yong.includes(QM_WX[pal])?0.5:0);
+  const tier=sc>=3?"great":sc>=1?"good":sc>-1?"mid":sc>-2?"weak":"bad";
+  const label={great:"非常順",good:"偏順",mid:"普通",weak:"偏不順",bad:"不順，要避開"}[tier];
+  const bp=qmBestPal(chart),isBest=bp.best.p===pal;
+  const dirName=QM_DIRNAME[dirIdx],e=[];
+  e.push(`<div class="qm-pick"><div class="qm-pick-d">${dirName}</div><div><b>${QM_NAME[pal]}${pal}宮（${dirName}方，約 ${dirIdx*45}°）</b><br>這個方向目前：<b class="qm-v ${tier}">${label}</b>${isBest?"（也是整張盤最好的方向）":""}</div></div>`);
+  e.push(`<ul class="qm-ul">${qmCellDesc(c).map(t=>`<li>${t}</li>`).join("")}</ul>`);
+  const notes=[];
+  if(chart.kongPals.includes(pal))notes.push("這個方向落在「空亡」：事情容易落空、聯絡不上，或結果不如預期，不要期待太高。");
+  if(chart.horsePal===pal)notes.push("這個方向有「驛馬」：代表會有移動、動靜，可能要跑一趟，或對方不太固定。");
+  if(qmElemNote(pal))notes.push(qmElemNote(pal));
+  if(chart.zhifuStar&&c.stars.includes(chart.zhifuStar))notes.push("這裡是「值符」所在，是這個時間最有力量、最被看重的位置。");
+  if(notes.length)e.push(`<ul class="qm-ul">${notes.map(t=>`<li>${t}</li>`).join("")}</ul>`);
+  const about=sel.about==="整體"?"這件事":`「${sel.about}」`;
+  const say={
+    great:`對你問的${about}來說，這個方向非常有利。往這邊接觸、見面、談事情、辦事都很容易順，可以主動一點。`,
+    good:`對你問的${about}來說，這個方向偏順。可以主動去接觸、約見面或往這邊走，穩穩做就有機會。`,
+    mid:`對你問的${about}來說，這個方向不好也不壞，結果要看你自己的準備與態度，不用特別期待，也不用太擔心。`,
+    weak:`對你問的${about}來說，這個方向目前阻力比較多，不太順。如果不是非做不可，建議先不要急著往這邊行動，換個時段或日期再看。`,
+    bad:`對你問的${about}來說，這個方向目前不順，建議暫時避開：不要現在往這邊去、找人談事情或做重要決定。`}[tier];
+  e.push(`<p class="qm-adv">${say}</p>`);
+  if(tier==="weak"||tier==="bad")e.push(`<p>如果一定要處理，整張盤目前最順的是 <b>${QM_DIR[bp.best.p]}方（${chart.cells[bp.best.p].door}，約 ${QM_DEG[bp.best.p]}°）</b>，可以改選那個方向，或把見面地點、座位換到那一邊。</p>`);
+  else if(!isBest)e.push(`<p>另外，整張盤目前最順的是 <b>${QM_DIR[bp.best.p]}方（${chart.cells[bp.best.p].door}）</b>，如果有選擇，往那邊會更順。</p>`);
+  // 依問題的白話意義
+  const meaning={"事業工作":"事業上，代表那個方向的公司、主管或機會","財運":"財運上，代表那個方向的客戶、財源或生意","感情":"感情上，代表那個方向的對象，或你們之間的互動","健康":"健康上，代表那個方向的醫療資源，或讓你不舒服的環境","考試學習":"考試學習上，代表那個方向的老師、考場或學習資源","出行搬遷":"出行搬遷上，代表那個方向的目的地或新環境"}[topicName];
+  if(meaning)e.push(`<p><small>${meaning}。</small></p>`);
+  return e.join("");
 }

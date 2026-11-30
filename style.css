@@ -518,3 +518,5 @@ body.is-vip #vip-chip{display:inline-block}
 .qm-pick-d{font-size:22px;font-weight:700;color:#1c1326;background:linear-gradient(90deg,#f3d98a,#c9a24d);border-radius:10px;padding:10px 12px;white-space:nowrap}
 .qm-compass{display:block;width:100%;max-width:300px;margin:8px auto}
 .qm-comp{margin-top:12px;text-align:center}.qm-comp-out{line-height:1.8;min-height:1.5em}
+.qm-v{padding:1px 10px;border-radius:10px;color:#fff}.qm-v.great,.qm-v.good{background:#3c9a5c}.qm-v.mid{background:#7a7a7a}.qm-v.weak{background:#c9822a}.qm-v.bad{background:#c24b4b}
+.qm-dircard{border:2px solid #e0b84f}
